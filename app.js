@@ -2,6 +2,7 @@
   "use strict";
 
   const STORAGE_KEY = "antrenman_takip_v1";
+  const PROGRAM_VERSION = 2;
 
   const DEFAULT_SETTINGS = {
     restSeconds: 90,
@@ -15,29 +16,29 @@
         id: "pazartesi",
         name: "Pazartesi",
         shortName: "Pzt",
-        focus: "Göğüs + Biceps",
+        focus: "Göğüs + Biceps + Yan Omuz",
         isOff: false,
         exercises: [
-          { id: "pzt-1", name: "Chestpress", target: "3x8" },
-          { id: "pzt-2", name: "İnc. Benchpress", target: "3x8" },
+          { id: "pzt-1", name: "Chest Press", target: "3x8" },
+          { id: "pzt-2", name: "İnc. Bench Press", target: "3x8" },
           { id: "pzt-3", name: "Chest Fly", target: "3x10" },
           { id: "pzt-4", name: "Biceps Curl", target: "3x10" },
-          { id: "pzt-5", name: "Hammer Curl", target: "3x10" }
+          { id: "pzt-5", name: "Hammer Curl", target: "3x10" },
+          { id: "pzt-6", name: "Lateral Raise", target: "3x12-15" }
         ]
       },
       {
         id: "sali",
         name: "Salı",
         shortName: "Sal",
-        focus: "Sırt + Triceps",
+        focus: "Sırt (Makine Odaklı) + Triceps",
         isOff: false,
         exercises: [
-          { id: "sal-1", name: "Barbell Row", target: "3x8" },
-          { id: "sal-2", name: "Lat Pulldown", target: "3x8" },
-          { id: "sal-3", name: "Seatet Row", target: "3x8" },
-          { id: "sal-4", name: "Rope Pulldown", target: "3x8" },
-          { id: "sal-5", name: "Triceps Overhad", target: "3x10" },
-          { id: "sal-6", name: "Triceps Pushdown", target: "3x10" }
+          { id: "sal-1", name: "Lat Pulldown", target: "3x8" },
+          { id: "sal-2", name: "Chest-Supported Row", target: "3x8" },
+          { id: "sal-3", name: "Seated Row", target: "3x8" },
+          { id: "sal-4", name: "Triceps Overhead", target: "3x10" },
+          { id: "sal-5", name: "Triceps Pushdown", target: "3x10" }
         ]
       },
       {
@@ -47,19 +48,18 @@
         focus: "Bacak + Karın",
         isOff: false,
         exercises: [
-          { id: "car-1", name: "Squat", target: "3x8" },
-          { id: "car-2", name: "RDL", target: "3x8" },
-          { id: "car-3", name: "Leg Extension", target: "3x12" },
-          { id: "car-4", name: "Leg Curl", target: "3x12" },
-          { id: "car-5", name: "Calf Raise", target: "3x15" },
-          { id: "car-6", name: "+(Karın hareketleri)", target: "3x15" }
+          { id: "car-1", name: "Squat", target: "4x8" },
+          { id: "car-2", name: "Leg Extension", target: "3x12" },
+          { id: "car-3", name: "Leg Curl", target: "3x12" },
+          { id: "car-4", name: "Calf Raise", target: "3x15" },
+          { id: "car-5", name: "Karın Hareketleri", target: "3x15" }
         ]
       },
       {
         id: "persembe",
         name: "Perşembe",
         shortName: "Per",
-        focus: "OFF — Dinlenme",
+        focus: "OFF DAY — Dinlenme",
         isOff: true,
         exercises: []
       },
@@ -70,9 +70,9 @@
         focus: "Göğüs + Omuz + Triceps",
         isOff: false,
         exercises: [
-          { id: "cum-1", name: "Chestpress", target: "3x8" },
-          { id: "cum-2", name: "İnc. Benchpress", target: "3x8" },
-          { id: "cum-3", name: "Overhadpress", target: "3x8" },
+          { id: "cum-1", name: "Chest Press", target: "3x8" },
+          { id: "cum-2", name: "İnc. Bench Press", target: "3x8" },
+          { id: "cum-3", name: "Overhead Press", target: "3x8" },
           { id: "cum-4", name: "Lateral Raise", target: "4x12-15" },
           { id: "cum-5", name: "Triceps Pushdown", target: "3x10" }
         ]
@@ -81,13 +81,13 @@
         id: "cumartesi",
         name: "Cumartesi",
         shortName: "Cmt",
-        focus: "Sırt + Arka Omuz + Biceps",
+        focus: "Sırt (Serbest Ağırlık) + Arka Omuz + Biceps",
         isOff: false,
         exercises: [
-          { id: "cmt-1", name: "Barbell Row", target: "3x8" },
-          { id: "cmt-2", name: "Lat Pulldown", target: "3x8" },
-          { id: "cmt-3", name: "Seatet Row", target: "3x8" },
-          { id: "cmt-4", name: "Facepull", target: "3x10" },
+          { id: "cmt-1", name: "Barfiks", target: "3x8-10" },
+          { id: "cmt-2", name: "Barbell Row", target: "3x8" },
+          { id: "cmt-3", name: "Seated Row", target: "3x8" },
+          { id: "cmt-4", name: "Facepull", target: "3x12-15" },
           { id: "cmt-5", name: "Hammer Curl", target: "3x10" }
         ]
       },
@@ -95,7 +95,7 @@
         id: "pazar",
         name: "Pazar",
         shortName: "Paz",
-        focus: "OFF — Dinlenme",
+        focus: "OFF DAY — Dinlenme",
         isOff: true,
         exercises: []
       }
@@ -153,6 +153,28 @@
   }
 
   /* ---------- Depolama (localStorage) ---------- */
+  const LEGACY_LOG_KEY_MAP = {
+    "chestpress": "chest press",
+    "inc. benchpress": "inc. bench press",
+    "seatet row": "seated row",
+    "triceps overhad": "triceps overhead",
+    "overhadpress": "overhead press",
+    "+(karın hareketleri)": "karın hareketleri"
+  };
+
+  function migrateLogsKeys(logs) {
+    const nextLogs = { ...logs };
+    Object.keys(LEGACY_LOG_KEY_MAP).forEach((oldKey) => {
+      const newKey = LEGACY_LOG_KEY_MAP[oldKey];
+      if (Array.isArray(nextLogs[oldKey]) && nextLogs[oldKey].length > 0) {
+        const merged = Array.isArray(nextLogs[newKey]) ? [...nextLogs[newKey], ...nextLogs[oldKey]] : [...nextLogs[oldKey]];
+        nextLogs[newKey] = merged;
+        delete nextLogs[oldKey];
+      }
+    });
+    return nextLogs;
+  }
+
   const Storage = {
     load() {
       try {
@@ -164,12 +186,24 @@
         if (!parsed || !Array.isArray(parsed.program)) {
           return this.createInitialState();
         }
-        return {
-          program: parsed.program,
-          logs: parsed.logs && typeof parsed.logs === "object" ? parsed.logs : {},
+
+        const needsProgramUpgrade = !parsed.programVersion || parsed.programVersion < PROGRAM_VERSION;
+        const logs = parsed.logs && typeof parsed.logs === "object"
+          ? (needsProgramUpgrade ? migrateLogsKeys(parsed.logs) : parsed.logs)
+          : {};
+
+        const loaded = {
+          programVersion: PROGRAM_VERSION,
+          program: needsProgramUpgrade ? createDefaultProgram() : parsed.program,
+          logs,
           bodyWeights: Array.isArray(parsed.bodyWeights) ? parsed.bodyWeights : [],
           settings: { ...DEFAULT_SETTINGS, ...(parsed.settings || {}) }
         };
+
+        if (needsProgramUpgrade) {
+          this.save(loaded);
+        }
+        return loaded;
       } catch (err) {
         console.error("Veri okunamadı:", err);
         return this.createInitialState();
@@ -178,6 +212,7 @@
 
     createInitialState() {
       const initial = {
+        programVersion: PROGRAM_VERSION,
         program: createDefaultProgram(),
         logs: {},
         bodyWeights: [],
@@ -477,9 +512,111 @@
     return { date: latestDate, sets };
   }
 
-  function getPrefillValues(exerciseName) {
+  /* ---------- Double Progression Kuralları ---------- */
+  function getProgressionRule(exerciseName) {
+    const key = normalizeExerciseKey(exerciseName);
+
+    // Kategori A (6-8 Tekrar, Barfiks 6-10)
+    if (key === "squat") {
+      return { category: "A", startReps: 6, ceilingReps: 8, increment: 5 };
+    }
+    if (key === "barfiks") {
+      return { category: "A", startReps: 6, ceilingReps: 10, increment: 2.5 };
+    }
+    const catA = [
+      "chest press",
+      "inc. bench press",
+      "barbell row",
+      "lat pulldown",
+      "seated row",
+      "overhead press",
+      "chest-supported row"
+    ];
+    if (catA.includes(key)) {
+      return { category: "A", startReps: 6, ceilingReps: 8, increment: 2.5 };
+    }
+
+    // Kategori B (8-12 Tekrar)
+    const catB = [
+      "chest fly",
+      "biceps curl",
+      "hammer curl",
+      "triceps overhead",
+      "triceps pushdown"
+    ];
+    if (catB.includes(key)) {
+      return { category: "B", startReps: 8, ceilingReps: 12, increment: 1.25 };
+    }
+
+    // Kategori C (12-15 Tekrar)
+    const catCLight = ["lateral raise", "facepull", "karın hareketleri"];
+    if (catCLight.includes(key)) {
+      return { category: "C", startReps: 12, ceilingReps: 15, increment: 1.25 };
+    }
+    const catCHeavy = ["leg extension", "leg curl", "calf raise"];
+    if (catCHeavy.includes(key)) {
+      return { category: "C", startReps: 12, ceilingReps: 15, increment: 2.5 };
+    }
+
+    return null;
+  }
+
+  function evaluateDoubleProgression(exercise) {
+    if (!exercise) return null;
+    const rule = getProgressionRule(exercise.name);
+    if (!rule) return null;
+
+    const prevSession = getPreviousSession(exercise.name);
+    const targetSets = parseTargetSets(exercise.target);
+    if (!prevSession || prevSession.sets.length < targetSets) {
+      return null;
+    }
+
+    const relevantSets = prevSession.sets.slice(0, targetSets);
+    const allHitCeiling = relevantSets.every((s) => Number(s.reps) >= rule.ceilingReps);
+    if (!allHitCeiling) {
+      return null;
+    }
+
+    const baseWeight = Math.min(...relevantSets.map((s) => Number(s.weight) || 0));
+    const suggestedWeight = Math.round((baseWeight + rule.increment) * 100) / 100;
+
+    return {
+      increment: rule.increment,
+      suggestedWeight,
+      startReps: rule.startReps
+    };
+  }
+
+  function getPrefillValues(exercise) {
+    const exerciseName = typeof exercise === "string" ? exercise : exercise.name;
     const todaySets = getTodaySets(exerciseName);
     const prevSession = getPreviousSession(exerciseName);
+    const progression = typeof exercise === "object" ? evaluateDoubleProgression(exercise) : null;
+
+    // Bugün henüz set girilmemişse ve Double Progression tetiklendiyse yeni ağırlık + başlangıç tekrarı getir
+    if (todaySets.length === 0 && progression) {
+      const refRir = prevSession && prevSession.sets[0] ? String(prevSession.sets[0].rir) : "2";
+      return {
+        weight: progression.suggestedWeight,
+        reps: progression.startReps,
+        rir: refRir,
+        sourceLabel: `Double Progression (+${progression.increment} kg) uygulandı`,
+        progression
+      };
+    }
+
+    // Bugün set girildiyse ve Double Progression aktifse bugünkü son setten devam et
+    if (todaySets.length > 0) {
+      const lastToday = todaySets[todaySets.length - 1];
+      return {
+        weight: lastToday.weight,
+        reps: lastToday.reps,
+        rir: String(lastToday.rir),
+        sourceLabel: "Bugünkü son setten dolduruldu",
+        progression
+      };
+    }
 
     // Önceki antrenmandaki aynı sıra numaralı seti veya son setini getir
     if (prevSession && prevSession.sets.length > 0) {
@@ -489,18 +626,8 @@
         weight: refSet.weight,
         reps: refSet.reps,
         rir: String(refSet.rir),
-        sourceLabel: `Önceki antrenmandan (${idx + 1}. set) dolduruldu`
-      };
-    }
-
-    // Geçmiş antrenman yoksa ama bugün set girildiyse bugünkü son setten doldur
-    if (todaySets.length > 0) {
-      const lastToday = todaySets[todaySets.length - 1];
-      return {
-        weight: lastToday.weight,
-        reps: lastToday.reps,
-        rir: String(lastToday.rir),
-        sourceLabel: "Bugünkü son setten dolduruldu"
+        sourceLabel: `Önceki antrenmandan (${idx + 1}. set) dolduruldu`,
+        progression: null
       };
     }
 
@@ -508,7 +635,8 @@
       weight: "",
       reps: "",
       rir: "2",
-      sourceLabel: "İlk kayıt"
+      sourceLabel: "İlk kayıt",
+      progression: null
     };
   }
 
@@ -529,6 +657,7 @@
     backDayText: document.getElementById("back-day-text"),
     btnEditCurrentExercise: document.getElementById("btn-edit-current-exercise"),
     activeExerciseName: document.getElementById("active-exercise-name"),
+    activeSetDots: document.getElementById("active-set-dots"),
     activeExerciseTarget: document.getElementById("active-exercise-target"),
     overloadDate: document.getElementById("overload-date"),
     overloadContent: document.getElementById("overload-content"),
@@ -538,6 +667,7 @@
     inputWeight: document.getElementById("input-weight"),
     inputReps: document.getElementById("input-reps"),
     rirSelector: document.getElementById("rir-selector"),
+    btnSaveSet: document.getElementById("btn-save-set"),
     todaySetsList: document.getElementById("today-sets-list"),
     prMaxWeight: document.getElementById("pr-max-weight"),
     prEst1rm: document.getElementById("pr-est-1rm"),
@@ -616,6 +746,15 @@
     });
   }
 
+  function buildSetDotsHTML(doneCount, totalCount) {
+    const count = Math.max(1, totalCount);
+    let html = "";
+    for (let i = 0; i < count; i++) {
+      html += `<span class="set-dot${i < doneCount ? " filled" : ""}" aria-hidden="true"></span>`;
+    }
+    return html;
+  }
+
   function renderDayView() {
     const day = getSelectedDay();
     el.dayNameLabel.textContent = day.name;
@@ -626,8 +765,14 @@
       const card = document.createElement("div");
       card.className = "rest-day-card";
       card.innerHTML = `
-        <h3>Dinlenme Günü</h3>
-        <p>Bugün kasların toparlanma günü. İstersen "+ Hareket Ekle" ile ekstra hareket ekleyebilirsin.</p>
+        <div class="rest-day-icon" aria-hidden="true">✦</div>
+        <h3>Dinlenme ve Toparlanma Günü</h3>
+        <p>Kasların büyüdüğü ve sinir sisteminin yenilendiği gün. Bugün ağır yük yok — kaliteli uyku, yeterli protein ve hafif yürüyüşle toparlan.</p>
+        <div class="rest-day-tips">
+          <span class="rest-tip-pill">7–9 Saat Uyku</span>
+          <span class="rest-tip-pill">Bol Su</span>
+          <span class="rest-tip-pill">Hafif Esneme</span>
+        </div>
       `;
       el.exerciseList.appendChild(card);
       return;
@@ -649,6 +794,7 @@
       const prevSession = getPreviousSession(ex.name);
       const targetCount = parseTargetSets(ex.target);
       const isDone = todaySets.length >= targetCount;
+      const progression = evaluateDoubleProgression(ex);
 
       const card = document.createElement("button");
       card.type = "button";
@@ -661,6 +807,10 @@
         prevSummary = `Son: ${bestOrLast.weight} kg × ${bestOrLast.reps} (RIR ${bestOrLast.rir})`;
       }
 
+      const progressionBadge = progression
+        ? `<span class="progression-badge">▲ Ağırlık Artır (+${progression.increment} kg)</span>`
+        : "";
+
       card.innerHTML = `
         <div class="exercise-card-main">
           <h3 class="exercise-card-title"></h3>
@@ -669,6 +819,8 @@
             <span>•</span>
             <span class="prev-summary"></span>
           </div>
+          <div class="set-dots" aria-label="${todaySets.length} / ${targetCount} set">${buildSetDotsHTML(todaySets.length, targetCount)}</div>
+          ${progressionBadge}
         </div>
         <div class="exercise-card-right">
           <span class="set-progress-pill${isDone ? " done" : ""}">${todaySets.length}/${targetCount}</span>
@@ -719,7 +871,13 @@
       .map((s, i) => `<span class="history-pill">${i + 1}. Set: ${s.weight}kg × ${s.reps} (RIR ${s.rir})</span>`)
       .join("");
 
-    el.overloadContent.innerHTML = `${statsHtml}<div class="overload-history-pills">${pills}</div>`;
+    const activeEx = getActiveExercise();
+    const progression = activeEx ? evaluateDoubleProgression(activeEx) : null;
+    const progHtml = progression
+      ? `<div><span class="progression-badge">▲ Ağırlık Artır (+${progression.increment} kg)</span></div>`
+      : "";
+
+    el.overloadContent.innerHTML = `${statsHtml}${progHtml}<div class="overload-history-pills">${pills}</div>`;
   }
 
   function renderRirButtons() {
@@ -765,12 +923,15 @@
     el.activeExerciseName.textContent = exercise.name;
     el.activeExerciseTarget.textContent = exercise.target;
 
+    const todaySets = getTodaySets(exercise.name);
+    const targetCount = parseTargetSets(exercise.target);
+    el.activeSetDots.innerHTML = buildSetDotsHTML(todaySets.length, targetCount);
+
     renderOverloadCard(exercise.name);
 
-    const todaySets = getTodaySets(exercise.name);
     el.currentSetLabel.textContent = `${todaySets.length + 1}. Set`;
 
-    const prefill = getPrefillValues(exercise.name);
+    const prefill = getPrefillValues(exercise);
     el.inputWeight.value = prefill.weight;
     el.inputReps.value = prefill.reps;
     state.selectedRir = prefill.rir || "2";
@@ -1197,7 +1358,7 @@
         const input = document.getElementById(stepBtn.dataset.target);
         const step = Number(stepBtn.dataset.step);
         const current = Number(input.value) || 0;
-        const next = Math.max(0, Math.round((current + step) * 10) / 10);
+        const next = Math.max(0, Math.round((current + step) * 100) / 100);
         input.value = next;
         return;
       }
@@ -1315,6 +1476,10 @@
       });
 
       Storage.save(state.data);
+      el.btnSaveSet.classList.remove("btn-save-pulse");
+      void el.btnSaveSet.offsetWidth;
+      el.btnSaveSet.classList.add("btn-save-pulse");
+
       renderExerciseView();
       Timer.start(state.data.settings.restSeconds);
       showToast("Set kaydedildi • Dinlenme başladı");

@@ -191,12 +191,13 @@ input {
 }
 
 .day-tab {
+  position: relative;
   flex: 0 0 auto;
   min-height: 44px;
-  padding: 8px 14px;
+  padding: 8px 14px 10px;
   border-radius: var(--radius-sm);
-  border: 1px solid var(--border);
-  background: var(--surface);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(19, 26, 36, 0.85);
   color: var(--text-muted);
   font-weight: 600;
   font-size: 0.9rem;
@@ -204,7 +205,7 @@ input {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  transition: transform 0.12s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+  transition: transform 0.12s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
 }
 
 .day-tab:active {
@@ -212,10 +213,22 @@ input {
 }
 
 .day-tab.active {
+  background: linear-gradient(180deg, rgba(34, 197, 94, 0.2) 0%, rgba(34, 197, 94, 0.08) 100%);
+  border-color: rgba(34, 197, 94, 0.55);
+  color: #bbf7d0;
+  box-shadow: 0 4px 14px rgba(34, 197, 94, 0.18);
+}
+
+.day-tab.active::after {
+  content: "";
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 3px;
+  height: 3px;
+  border-radius: 999px;
   background: var(--primary);
-  border-color: var(--primary);
-  color: var(--primary-text);
-  box-shadow: 0 4px 14px rgba(34, 197, 94, 0.28);
+  box-shadow: 0 0 8px rgba(34, 197, 94, 0.75);
 }
 
 .day-tab.is-off {
@@ -224,9 +237,14 @@ input {
 
 .day-tab.is-off.active {
   background: var(--surface-elevated);
-  border-color: var(--accent);
+  border-color: rgba(56, 189, 248, 0.55);
   color: var(--text);
   opacity: 1;
+}
+
+.day-tab.is-off.active::after {
+  background: var(--accent);
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.75);
 }
 
 /* Main */
@@ -240,8 +258,10 @@ input {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  background: var(--surface);
-  border: 1px solid var(--border);
+  background: linear-gradient(145deg, rgba(27, 36, 50, 0.85) 0%, rgba(19, 26, 36, 0.92) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  backdrop-filter: blur(8px);
   border-radius: var(--radius-md);
   padding: 14px 16px;
   margin-bottom: 14px;
@@ -341,8 +361,8 @@ input {
 .exercise-card {
   width: 100%;
   text-align: left;
-  background: var(--surface);
-  border: 1px solid var(--border);
+  background: linear-gradient(155deg, rgba(27, 36, 50, 0.72) 0%, rgba(19, 26, 36, 0.94) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: var(--radius-md);
   padding: 14px 16px;
   cursor: pointer;
@@ -350,8 +370,8 @@ input {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  min-height: 68px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+  min-height: 72px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.04);
   transition: transform 0.13s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.15s ease, border-color 0.15s ease;
 }
 
@@ -361,7 +381,98 @@ input {
 }
 
 .exercise-card.completed {
-  border-color: rgba(34, 197, 94, 0.55);
+  border-color: rgba(34, 197, 94, 0.5);
+  background: linear-gradient(155deg, rgba(22, 52, 36, 0.45) 0%, rgba(19, 26, 36, 0.95) 100%);
+}
+
+.exercise-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.set-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.active-set-dots {
+  margin-top: 6px;
+}
+
+.set-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1.5px solid var(--text-muted);
+  background: transparent;
+  transition: background-color 0.18s ease, border-color 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.set-dot.filled {
+  background: var(--primary);
+  border-color: var(--primary);
+  box-shadow: 0 0 8px rgba(34, 197, 94, 0.6);
+  transform: scale(1.08);
+}
+
+.progression-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 7px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(34, 197, 94, 0.16);
+  border: 1px solid rgba(34, 197, 94, 0.55);
+  color: #86efac;
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+}
+
+.rest-day-card {
+  background: linear-gradient(155deg, rgba(27, 36, 50, 0.7) 0%, rgba(19, 26, 36, 0.92) 100%);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  border-radius: var(--radius-lg);
+  padding: 26px 20px;
+  text-align: center;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.rest-day-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  color: var(--accent);
+  font-size: 1.4rem;
+  margin-bottom: 12px;
+}
+
+.rest-day-tips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.rest-tip-pill {
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: var(--text-muted);
 }
 
 .exercise-card-main {
@@ -546,8 +657,9 @@ input {
 
 /* Set Form */
 .set-form {
-  background: var(--surface);
-  border: 1px solid var(--border);
+  background: linear-gradient(155deg, rgba(27, 36, 50, 0.72) 0%, rgba(19, 26, 36, 0.94) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.04);
   border-radius: var(--radius-md);
   padding: 16px;
   margin-bottom: 18px;
@@ -591,6 +703,35 @@ input {
   display: grid;
   grid-template-columns: 74px 1fr 74px;
   gap: 8px;
+}
+
+.stepper-row-weight {
+  grid-template-columns: 52px 56px 1fr 56px 52px;
+  gap: 6px;
+}
+
+.stepper-btn-sm {
+  font-size: 0.84rem;
+  padding: 0 4px;
+}
+
+@keyframes saveSuccessPulse {
+  0% {
+    transform: scale(0.96);
+    box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.6);
+  }
+  50% {
+    transform: scale(1.02);
+    box-shadow: 0 0 0 10px rgba(34, 197, 94, 0);
+  }
+  100% {
+    transform: scale(1);
+    box-shadow: 0 4px 16px rgba(34, 197, 94, 0.28);
+  }
+}
+
+.btn-save-pulse {
+  animation: saveSuccessPulse 0.38s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .stepper-btn {
