@@ -4,7 +4,14 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#0b0f14">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Antrenman">
+  <meta name="mobile-web-app-capable" content="yes">
   <title>Antrenman &amp; Progresif Yükleme Takipçisi</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%230b0f14'/%3E%3Crect x='24' y='24' width='464' height='464' rx='96' fill='%23131a24' stroke='%2322c55e' stroke-width='16'/%3E%3Cg fill='%23f8fafc'%3E%3Crect x='96' y='196' width='40' height='120' rx='12'/%3E%3Crect x='148' y='164' width='44' height='184' rx='14' fill='%2322c55e'/%3E%3Crect x='192' y='236' width='128' height='40' rx='8'/%3E%3Crect x='320' y='164' width='44' height='184' rx='14' fill='%2322c55e'/%3E%3Crect x='376' y='196' width='40' height='120' rx='12'/%3E%3C/g%3E%3C/svg%3E">
+  <link id="apple-touch-icon-link" rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%230b0f14'/%3E%3Crect x='24' y='24' width='464' height='464' rx='96' fill='%23131a24' stroke='%2322c55e' stroke-width='16'/%3E%3Cg fill='%23f8fafc'%3E%3Crect x='96' y='196' width='40' height='120' rx='12'/%3E%3Crect x='148' y='164' width='44' height='184' rx='14' fill='%2322c55e'/%3E%3Crect x='192' y='236' width='128' height='40' rx='8'/%3E%3Crect x='320' y='164' width='44' height='184' rx='14' fill='%2322c55e'/%3E%3Crect x='376' y='196' width='40' height='120' rx='12'/%3E%3C/g%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -21,6 +28,16 @@
             <circle cx="12" cy="12" r="3"></circle>
             <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
           </svg>
+        </button>
+      </div>
+
+      <!-- Ana Mod Seçici -->
+      <div class="mode-switch" role="tablist" aria-label="Bölüm Seçimi">
+        <button type="button" id="tab-mode-workout" class="mode-btn active" role="tab" aria-selected="true">
+          Antrenman
+        </button>
+        <button type="button" id="tab-mode-weight" class="mode-btn" role="tab" aria-selected="false">
+          Vücut Ağırlığı
         </button>
       </div>
 
@@ -115,6 +132,83 @@
         <section class="today-sets-section">
           <h3 class="section-heading">Bugünkü Setler</h3>
           <div id="today-sets-list" class="today-sets-list"></div>
+        </section>
+
+        <!-- Gelişim Grafiği ve Tahmini 1RM -->
+        <section class="progress-chart-card">
+          <div class="progress-chart-header">
+            <div>
+              <h3 class="section-heading">Gelişim Grafiği</h3>
+              <p class="chart-subtitle">Epley formülü: Ağırlık × (1 + Tekrar / 30)</p>
+            </div>
+            <div class="chart-toggle" role="group" aria-label="Grafik Tipi">
+              <button type="button" class="chart-toggle-btn active" data-metric="1rm">1RM</button>
+              <button type="button" class="chart-toggle-btn" data-metric="maxWeight">Ağırlık</button>
+            </div>
+          </div>
+
+          <div class="pr-summary-grid">
+            <div class="pr-stat-box">
+              <span class="pr-stat-label">En Yüksek Ağırlık</span>
+              <strong id="pr-max-weight" class="pr-stat-value">-</strong>
+            </div>
+            <div class="pr-stat-box">
+              <span class="pr-stat-label">Tahmini 1RM</span>
+              <strong id="pr-est-1rm" class="pr-stat-value accent">-</strong>
+            </div>
+          </div>
+
+          <div class="chart-wrap">
+            <canvas id="exercise-chart" class="chart-canvas"></canvas>
+            <p id="exercise-chart-empty" class="chart-empty hidden">Grafik için en az 1 antrenman kaydı gerekli.</p>
+          </div>
+        </section>
+      </section>
+
+      <!-- Görünüm 3: Vücut Ağırlığı Takibi -->
+      <section id="weight-view" class="view hidden">
+        <div class="day-banner">
+          <div>
+            <span class="day-label">Kilo Takibi</span>
+            <h2 class="day-focus">Vücut Ağırlığı</h2>
+          </div>
+          <span id="weight-latest-badge" class="target-badge">- kg</span>
+        </div>
+
+        <form id="weight-form" class="set-form" novalidate>
+          <div class="input-group">
+            <label for="weight-date-input" class="input-label">Tarih</label>
+            <input id="weight-date-input" type="date" class="text-input" required>
+          </div>
+
+          <div class="input-group">
+            <label for="weight-value-input" class="input-label">Kilo (kg)</label>
+            <div class="stepper-row">
+              <button type="button" class="stepper-btn" data-target="weight-value-input" data-step="-0.5">-0.5</button>
+              <input id="weight-value-input" type="number" inputmode="decimal" step="0.1" min="20" max="300" placeholder="74.8" required>
+              <button type="button" class="stepper-btn" data-target="weight-value-input" data-step="0.5">+0.5</button>
+            </div>
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-block btn-lg">
+            Kiloyu Kaydet
+          </button>
+        </form>
+
+        <section class="progress-chart-card">
+          <div class="progress-chart-header">
+            <h3 class="section-heading">Kilo Değişim Grafiği</h3>
+            <span id="weight-diff-badge" class="prefill-hint"></span>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="weight-chart" class="chart-canvas"></canvas>
+            <p id="weight-chart-empty" class="chart-empty hidden">Grafik için en az 1 kilo kaydı ekle.</p>
+          </div>
+        </section>
+
+        <section class="today-sets-section">
+          <h3 class="section-heading">Kilo Kayıtları</h3>
+          <div id="weight-list" class="today-sets-list"></div>
         </section>
       </section>
     </main>

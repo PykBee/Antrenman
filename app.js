@@ -167,6 +167,7 @@
         return {
           program: parsed.program,
           logs: parsed.logs && typeof parsed.logs === "object" ? parsed.logs : {},
+          bodyWeights: Array.isArray(parsed.bodyWeights) ? parsed.bodyWeights : [],
           settings: { ...DEFAULT_SETTINGS, ...(parsed.settings || {}) }
         };
       } catch (err) {
@@ -179,6 +180,7 @@
       const initial = {
         program: createDefaultProgram(),
         logs: {},
+        bodyWeights: [],
         settings: { ...DEFAULT_SETTINGS }
       };
       this.save(initial);
@@ -206,6 +208,12 @@
       }
       if (this.ctx.state === "suspended") {
         this.ctx.resume().catch(() => {});
+      }
+    },
+
+    tap(settings) {
+      if (settings && settings.vibrationEnabled && typeof navigator.vibrate === "function") {
+        navigator.vibrate(10);
       }
     },
 
@@ -379,11 +387,55 @@
   /* ---------- Uygulama Durumu & İş Mantığı ---------- */
   const state = {
     data: Storage.load(),
+    appMode: "workout",
     selectedDayId: getTodayDayId(),
     activeExerciseId: null,
     selectedRir: "2",
+    chartMetric: "1rm",
     toastTimer: null
   };
+
+  function calcEpley1RM(weight, reps) {
+    if (!weight || weight <= 0) return 0;
+    if (!reps || reps <= 1) return weight;
+    return Math.round(weight * (1 + reps / 30) * 10) / 10;
+  }
+
+  function formatShortDateTR(isoDate) {
+    if (!isoDate) return "";
+    const parts = isoDate.split("-");
+    if (parts.length !== 3) return isoDate;
+    const date = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+    return date.toLocaleDateString("tr-TR", { day: "numeric", month: "short" });
+  }
+
+  function getExerciseProgressSeries(exerciseName) {
+    const logs = getExerciseLogs(exerciseName);
+    if (logs.length === 0) return { points: [], allTimeMaxWeight: 0, allTimeMax1RM: 0 };
+
+    const byDate = new Map();
+    let allTimeMaxWeight = 0;
+    let allTimeMax1RM = 0;
+
+    logs.forEach((entry) => {
+      const w = Number(entry.weight) || 0;
+      const r = Number(entry.reps) || 0;
+      const est1RM = calcEpley1RM(w, r);
+      if (w > allTimeMaxWeight) allTimeMaxWeight = w;
+      if (est1RM > allTimeMax1RM) allTimeMax1RM = est1RM;
+
+      const prev = byDate.get(entry.date);
+      if (!prev) {
+        byDate.set(entry.date, { date: entry.date, maxWeight: w, max1RM: est1RM });
+      } else {
+        prev.maxWeight = Math.max(prev.maxWeight, w);
+        prev.max1RM = Math.max(prev.max1RM, est1RM);
+      }
+    });
+
+    const points = Array.from(byDate.values()).sort((a, b) => a.date.localeCompare(b.date));
+    return { points, allTimeMaxWeight, allTimeMax1RM };
+  }
 
   function getSelectedDay() {
     return (
@@ -463,9 +515,12 @@
   /* ---------- DOM Elemanları ---------- */
   const el = {
     headerDate: document.getElementById("header-date"),
+    tabModeWorkout: document.getElementById("tab-mode-workout"),
+    tabModeWeight: document.getElementById("tab-mode-weight"),
     dayTabs: document.getElementById("day-tabs"),
     dayView: document.getElementById("day-view"),
     exerciseView: document.getElementById("exercise-view"),
+    weightView: document.getElementById("weight-view"),
     dayNameLabel: document.getElementById("day-name-label"),
     dayFocusLabel: document.getElementById("day-focus-label"),
     exerciseList: document.getElementById("exercise-list"),
@@ -484,6 +539,19 @@
     inputReps: document.getElementById("input-reps"),
     rirSelector: document.getElementById("rir-selector"),
     todaySetsList: document.getElementById("today-sets-list"),
+    prMaxWeight: document.getElementById("pr-max-weight"),
+    prEst1rm: document.getElementById("pr-est-1rm"),
+    exerciseChart: document.getElementById("exercise-chart"),
+    exerciseChartEmpty: document.getElementById("exercise-chart-empty"),
+    chartToggleBtns: document.querySelectorAll(".chart-toggle-btn"),
+    weightLatestBadge: document.getElementById("weight-latest-badge"),
+    weightDiffBadge: document.getElementById("weight-diff-badge"),
+    weightForm: document.getElementById("weight-form"),
+    weightDateInput: document.getElementById("weight-date-input"),
+    weightValueInput: document.getElementById("weight-value-input"),
+    weightChart: document.getElementById("weight-chart"),
+    weightChartEmpty: document.getElementById("weight-chart-empty"),
+    weightList: document.getElementById("weight-list"),
     timerBar: document.getElementById("rest-timer-bar"),
     timerFill: document.getElementById("timer-progress-fill"),
     timerStatusText: document.getElementById("timer-status-text"),
@@ -710,14 +778,260 @@
 
     renderRirButtons();
     renderTodaySets(exercise.name);
+    renderExerciseProgress(exercise.name);
+  }
+
+  function drawLineChart(canvas, points, options) {
+    const rect = canvas.parentElement.getBoundingClientRect();
+    const width = Math.max(260, Math.floor(rect.width));
+    const height = Math.max(170, Math.floor(rect.height));
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    canvas.width = width * dpr;
+    canvas.height = height * dpr;
+    canvas.style.width = `${width}px`;
+    canvas.style.height = `${height}px`;
+
+    const ctx = canvas.getContext("2d");
+    ctx.scale(dpr, dpr);
+    ctx.clearRect(0, 0, width, height);
+
+    if (!points || points.length === 0) return;
+
+    const padLeft = 44;
+    const padRight = 20;
+    const padTop = 24;
+    const padBottom = 30;
+    const plotW = width - padLeft - padRight;
+    const plotH = height - padTop - padBottom;
+
+    const values = points.map((p) => p.value);
+    let minVal = Math.min(...values);
+    let maxVal = Math.max(...values);
+
+    if (minVal === maxVal) {
+      minVal = Math.max(0, minVal - 5);
+      maxVal = maxVal + 5;
+    } else {
+      const span = maxVal - minVal;
+      minVal = Math.max(0, minVal - span * 0.15);
+      maxVal = maxVal + span * 0.15;
+    }
+
+    const getX = (idx) => {
+      if (points.length === 1) return padLeft + plotW / 2;
+      return padLeft + (idx / (points.length - 1)) * plotW;
+    };
+
+    const getY = (val) => {
+      const ratio = (val - minVal) / (maxVal - minVal || 1);
+      return padTop + plotH - ratio * plotH;
+    };
+
+    // Yatay kılavuz çizgileri
+    ctx.strokeStyle = "rgba(148, 163, 184, 0.14)";
+    ctx.lineWidth = 1;
+    ctx.font = "600 11px -apple-system, BlinkMacSystemFont, sans-serif";
+    ctx.fillStyle = "#94a3b8";
+    ctx.textAlign = "right";
+    ctx.textBaseline = "middle";
+
+    const gridSteps = 3;
+    for (let i = 0; i <= gridSteps; i++) {
+      const y = padTop + (i / gridSteps) * plotH;
+      const val = maxVal - (i / gridSteps) * (maxVal - minVal);
+      ctx.beginPath();
+      ctx.moveTo(padLeft, y);
+      ctx.lineTo(width - padRight, y);
+      ctx.stroke();
+      ctx.fillText(val.toFixed(1).replace(/\.0$/, ""), padLeft - 6, y);
+    }
+
+    const coords = points.map((p, i) => ({
+      x: getX(i),
+      y: getY(p.value),
+      label: p.label,
+      value: p.value
+    }));
+
+    const lineColor = options.lineColor || "#22c55e";
+    const fillColorTop = options.fillColorTop || "rgba(34, 197, 94, 0.28)";
+    const fillColorBottom = "rgba(34, 197, 94, 0.0)";
+
+    // Alan dolgusu
+    if (coords.length > 1) {
+      const grad = ctx.createLinearGradient(0, padTop, 0, padTop + plotH);
+      grad.addColorStop(0, fillColorTop);
+      grad.addColorStop(1, fillColorBottom);
+      ctx.beginPath();
+      ctx.moveTo(coords[0].x, padTop + plotH);
+      coords.forEach((c) => ctx.lineTo(c.x, c.y));
+      ctx.lineTo(coords[coords.length - 1].x, padTop + plotH);
+      ctx.closePath();
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      // Çizgi
+      ctx.beginPath();
+      coords.forEach((c, idx) => {
+        if (idx === 0) ctx.moveTo(c.x, c.y);
+        else ctx.lineTo(c.x, c.y);
+      });
+      ctx.strokeStyle = lineColor;
+      ctx.lineWidth = 2.5;
+      ctx.lineJoin = "round";
+      ctx.lineCap = "round";
+      ctx.stroke();
+    }
+
+    // Noktalar ve değer etiketleri
+    const maxLabels = 5;
+    const step = Math.max(1, Math.ceil(coords.length / maxLabels));
+
+    coords.forEach((c, idx) => {
+      ctx.beginPath();
+      ctx.arc(c.x, c.y, 4.5, 0, Math.PI * 2);
+      ctx.fillStyle = "#0b0f14";
+      ctx.fill();
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = lineColor;
+      ctx.stroke();
+
+      const showLabel = idx === 0 || idx === coords.length - 1 || idx % step === 0;
+      if (showLabel) {
+        ctx.font = "700 11px -apple-system, BlinkMacSystemFont, sans-serif";
+        ctx.fillStyle = "#f8fafc";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "bottom";
+        ctx.fillText(`${c.value}`, c.x, c.y - 7);
+
+        ctx.font = "600 10px -apple-system, BlinkMacSystemFont, sans-serif";
+        ctx.fillStyle = "#94a3b8";
+        ctx.textBaseline = "top";
+        ctx.fillText(c.label, c.x, padTop + plotH + 8);
+      }
+    });
+  }
+
+  function renderExerciseProgress(exerciseName) {
+    const { points, allTimeMaxWeight, allTimeMax1RM } = getExerciseProgressSeries(exerciseName);
+
+    el.prMaxWeight.textContent = allTimeMaxWeight > 0 ? `${allTimeMaxWeight} kg` : "-";
+    el.prEst1rm.textContent = allTimeMax1RM > 0 ? `${allTimeMax1RM} kg` : "-";
+
+    el.chartToggleBtns.forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.metric === state.chartMetric);
+    });
+
+    if (points.length === 0) {
+      el.exerciseChartEmpty.classList.remove("hidden");
+      drawLineChart(el.exerciseChart, [], {});
+      return;
+    }
+
+    el.exerciseChartEmpty.classList.add("hidden");
+    const chartPoints = points.map((p) => ({
+      label: formatShortDateTR(p.date),
+      value: state.chartMetric === "1rm" ? p.max1RM : p.maxWeight
+    }));
+
+    drawLineChart(el.exerciseChart, chartPoints, {
+      lineColor: state.chartMetric === "1rm" ? "#22c55e" : "#38bdf8",
+      fillColorTop: state.chartMetric === "1rm" ? "rgba(34, 197, 94, 0.28)" : "rgba(56, 189, 248, 0.25)"
+    });
+  }
+
+  function renderWeightView() {
+    if (!el.weightDateInput.value) {
+      el.weightDateInput.value = getTodayISO();
+    }
+
+    const entries = [...(state.data.bodyWeights || [])].sort((a, b) => a.date.localeCompare(b.date));
+    const latest = entries.length > 0 ? entries[entries.length - 1] : null;
+    const prev = entries.length > 1 ? entries[entries.length - 2] : null;
+
+    el.weightLatestBadge.textContent = latest ? `${latest.weight} kg` : "- kg";
+    if (latest && !el.weightValueInput.value) {
+      el.weightValueInput.value = latest.weight;
+    }
+
+    if (latest && prev) {
+      const diff = Math.round((latest.weight - prev.weight) * 10) / 10;
+      const sign = diff > 0 ? "+" : "";
+      el.weightDiffBadge.textContent = `Son değişim: ${sign}${diff} kg`;
+    } else {
+      el.weightDiffBadge.textContent = "";
+    }
+
+    if (entries.length === 0) {
+      el.weightChartEmpty.classList.remove("hidden");
+      drawLineChart(el.weightChart, [], {});
+    } else {
+      el.weightChartEmpty.classList.add("hidden");
+      const chartPoints = entries.map((item) => ({
+        label: formatShortDateTR(item.date),
+        value: Number(item.weight)
+      }));
+      drawLineChart(el.weightChart, chartPoints, {
+        lineColor: "#38bdf8",
+        fillColorTop: "rgba(56, 189, 248, 0.28)"
+      });
+    }
+
+    el.weightList.innerHTML = "";
+    if (entries.length === 0) {
+      el.weightList.innerHTML = `<p class="overload-empty">Henüz vücut ağırlığı kaydı yok.</p>`;
+      return;
+    }
+
+    const descEntries = [...entries].reverse();
+    descEntries.forEach((item, idx) => {
+      const older = descEntries[idx + 1];
+      let diffBadge = "";
+      if (older) {
+        const diff = Math.round((item.weight - older.weight) * 10) / 10;
+        const cls = diff < 0 ? "down" : diff > 0 ? "up" : "";
+        const sign = diff > 0 ? "+" : "";
+        diffBadge = `<span class="weight-diff-badge ${cls}">${sign}${diff} kg</span>`;
+      }
+
+      const row = document.createElement("div");
+      row.className = "logged-set-item";
+      row.innerHTML = `
+        <div class="logged-set-info">
+          <span class="logged-set-num">${formatDateTR(item.date)}</span>
+          <span class="logged-set-detail">${item.weight} kg</span>
+          ${diffBadge}
+        </div>
+        <button type="button" class="btn-delete-set" data-weight-id="${item.id}" aria-label="Kilo kaydını sil">Sil</button>
+      `;
+      el.weightList.appendChild(row);
+    });
   }
 
   function renderApp() {
+    el.tabModeWorkout.classList.toggle("active", state.appMode === "workout");
+    el.tabModeWorkout.setAttribute("aria-selected", String(state.appMode === "workout"));
+    el.tabModeWeight.classList.toggle("active", state.appMode === "weight");
+    el.tabModeWeight.setAttribute("aria-selected", String(state.appMode === "weight"));
+
+    if (state.appMode === "weight") {
+      el.dayTabs.classList.add("hidden");
+      el.dayView.classList.add("hidden");
+      el.exerciseView.classList.add("hidden");
+      el.weightView.classList.remove("hidden");
+      requestAnimationFrame(() => renderWeightView());
+      return;
+    }
+
+    el.dayTabs.classList.remove("hidden");
+    el.weightView.classList.add("hidden");
     renderDayTabs();
+
     if (state.activeExerciseId) {
       el.dayView.classList.add("hidden");
       el.exerciseView.classList.remove("hidden");
-      renderExerciseView();
+      requestAnimationFrame(() => renderExerciseView());
     } else {
       el.exerciseView.classList.add("hidden");
       el.dayView.classList.remove("hidden");
@@ -786,10 +1100,24 @@
 
   /* ---------- Olay Dinleyicileri ---------- */
   function bindEvents() {
+    // Mod değişimi (Antrenman / Vücut Ağırlığı)
+    el.tabModeWorkout.addEventListener("click", () => {
+      AudioHaptics.tap(state.data.settings);
+      state.appMode = "workout";
+      renderApp();
+    });
+
+    el.tabModeWeight.addEventListener("click", () => {
+      AudioHaptics.tap(state.data.settings);
+      state.appMode = "weight";
+      renderApp();
+    });
+
     // Gün sekmesi seçimi
     el.dayTabs.addEventListener("click", (e) => {
       const tab = e.target.closest(".day-tab");
       if (!tab) return;
+      AudioHaptics.tap(state.data.settings);
       state.selectedDayId = tab.dataset.dayId;
       state.activeExerciseId = null;
       renderApp();
@@ -865,6 +1193,7 @@
     el.setForm.addEventListener("click", (e) => {
       const stepBtn = e.target.closest(".stepper-btn");
       if (stepBtn) {
+        AudioHaptics.tap(state.data.settings);
         const input = document.getElementById(stepBtn.dataset.target);
         const step = Number(stepBtn.dataset.step);
         const current = Number(input.value) || 0;
@@ -875,9 +1204,79 @@
 
       const rirBtn = e.target.closest(".rir-btn");
       if (rirBtn) {
+        AudioHaptics.tap(state.data.settings);
         state.selectedRir = rirBtn.dataset.rir;
         renderRirButtons();
       }
+    });
+
+    // Gelişim grafiği metrik geçişi (1RM / Ağırlık)
+    el.chartToggleBtns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        AudioHaptics.tap(state.data.settings);
+        state.chartMetric = btn.dataset.metric;
+        const ex = getActiveExercise();
+        if (ex) renderExerciseProgress(ex.name);
+      });
+    });
+
+    // Vücut ağırlığı stepper + kaydet + sil
+    el.weightForm.addEventListener("click", (e) => {
+      const stepBtn = e.target.closest(".stepper-btn");
+      if (!stepBtn) return;
+      AudioHaptics.tap(state.data.settings);
+      const input = document.getElementById(stepBtn.dataset.target);
+      const step = Number(stepBtn.dataset.step);
+      const current = Number(input.value) || 70;
+      const next = Math.max(20, Math.min(300, Math.round((current + step) * 10) / 10));
+      input.value = next;
+    });
+
+    el.weightForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      AudioHaptics.tap(state.data.settings);
+      const date = el.weightDateInput.value || getTodayISO();
+      const weight = Number(el.weightValueInput.value);
+
+      if (Number.isNaN(weight) || weight < 20 || weight > 300) {
+        showToast("Lütfen geçerli bir kilo gir (20-300 kg)");
+        el.weightValueInput.focus();
+        return;
+      }
+
+      if (!Array.isArray(state.data.bodyWeights)) {
+        state.data.bodyWeights = [];
+      }
+
+      // Aynı tarihte kayıt varsa güncelle, yoksa yeni ekle
+      const existing = state.data.bodyWeights.find((w) => w.date === date);
+      if (existing) {
+        existing.weight = Math.round(weight * 10) / 10;
+        existing.timestamp = Date.now();
+        showToast("Kilo kaydı güncellendi");
+      } else {
+        state.data.bodyWeights.push({
+          id: uid("bw"),
+          date,
+          weight: Math.round(weight * 10) / 10,
+          timestamp: Date.now()
+        });
+        showToast("Kilo kaydedildi");
+      }
+
+      Storage.save(state.data);
+      renderWeightView();
+    });
+
+    el.weightList.addEventListener("click", (e) => {
+      const delBtn = e.target.closest("[data-weight-id]");
+      if (!delBtn) return;
+      AudioHaptics.tap(state.data.settings);
+      const id = delBtn.dataset.weightId;
+      state.data.bodyWeights = (state.data.bodyWeights || []).filter((item) => item.id !== id);
+      Storage.save(state.data);
+      renderWeightView();
+      showToast("Kilo kaydı silindi");
     });
 
     // Seti Kaydet
@@ -1030,6 +1429,7 @@
           state.data = {
             program: imported.program,
             logs: imported.logs,
+            bodyWeights: Array.isArray(imported.bodyWeights) ? imported.bodyWeights : [],
             settings: { ...DEFAULT_SETTINGS, ...(imported.settings || {}) }
           };
           Storage.save(state.data);
@@ -1060,10 +1460,71 @@
       renderApp();
       showToast("Varsayılan programa sıfırlandı");
     });
+
+    // Pencere boyutu değişince grafikleri yeniden çiz
+    let resizeTimer = null;
+    window.addEventListener("resize", () => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => {
+        if (state.appMode === "weight") {
+          renderWeightView();
+        } else if (state.activeExerciseId) {
+          const ex = getActiveExercise();
+          if (ex) renderExerciseProgress(ex.name);
+        }
+      }, 150);
+    });
+  }
+
+  /* ---------- PWA İkon & Service Worker ---------- */
+  function generateAppleTouchIcon() {
+    try {
+      const size = 180;
+      const canvas = document.createElement("canvas");
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext("2d");
+
+      ctx.fillStyle = "#0b0f14";
+      ctx.fillRect(0, 0, size, size);
+
+      ctx.strokeStyle = "#22c55e";
+      ctx.lineWidth = 6;
+      ctx.strokeRect(10, 10, size - 20, size - 20);
+
+      // Dambıl vektör çizimi
+      ctx.fillStyle = "#f8fafc";
+      ctx.fillRect(34, 69, 14, 42);
+      ctx.fillRect(68, 83, 44, 14);
+      ctx.fillRect(132, 69, 14, 42);
+
+      ctx.fillStyle = "#22c55e";
+      ctx.fillRect(52, 58, 16, 64);
+      ctx.fillRect(112, 58, 16, 64);
+
+      const link = document.getElementById("apple-touch-icon-link");
+      if (link) {
+        link.href = canvas.toDataURL("image/png");
+      }
+    } catch (err) {
+      console.warn("Apple touch icon oluşturulamadı:", err);
+    }
+  }
+
+  function registerServiceWorker() {
+    if ("serviceWorker" in navigator && window.location.protocol !== "file:") {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./service-worker.js").catch((err) => {
+          console.warn("Service worker kaydı başarısız:", err);
+        });
+      });
+    }
   }
 
   /* ---------- Başlatma ---------- */
   function init() {
+    generateAppleTouchIcon();
+    registerServiceWorker();
     renderHeader();
     Timer.init(
       state.data.settings.restSeconds,

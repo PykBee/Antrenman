@@ -41,6 +41,44 @@ input {
   font: inherit;
   color: inherit;
   touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@keyframes viewSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes sheetSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(28px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes popIn {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.view:not(.hidden) {
+  animation: viewSlideIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .hidden {
@@ -99,10 +137,45 @@ input {
   align-items: center;
   justify-content: center;
   cursor: pointer;
+  transition: transform 0.12s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .icon-btn:active {
   background: var(--surface-hover);
+  transform: scale(0.92);
+}
+
+.mode-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 4px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  margin-bottom: 10px;
+}
+
+.mode-btn {
+  min-height: 40px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-muted);
+  font-weight: 700;
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition: transform 0.12s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.mode-btn:active {
+  transform: scale(0.96);
+}
+
+.mode-btn.active {
+  background: var(--surface-elevated);
+  color: var(--text);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 
 .day-tabs {
@@ -131,12 +204,18 @@ input {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  transition: transform 0.12s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+
+.day-tab:active {
+  transform: scale(0.94);
 }
 
 .day-tab.active {
   background: var(--primary);
   border-color: var(--primary);
   color: var(--primary-text);
+  box-shadow: 0 4px 14px rgba(34, 197, 94, 0.28);
 }
 
 .day-tab.is-off {
@@ -196,11 +275,13 @@ input {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  transition: background-color 0.12s ease, transform 0.08s ease;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+  transition: background-color 0.15s ease, transform 0.12s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.15s ease;
 }
 
 .btn:active {
-  transform: scale(0.98);
+  transform: scale(0.95) translateY(1px);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
 }
 
 .btn-sm {
@@ -221,10 +302,15 @@ input {
 .btn-primary {
   background: var(--primary);
   color: var(--primary-text);
+  box-shadow: 0 4px 16px rgba(34, 197, 94, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.25);
 }
 
 .btn-primary:hover {
   background: var(--primary-hover);
+}
+
+.btn-primary:active {
+  box-shadow: 0 2px 8px rgba(34, 197, 94, 0.2);
 }
 
 .btn-secondary {
@@ -265,10 +351,13 @@ input {
   justify-content: space-between;
   gap: 12px;
   min-height: 68px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+  transition: transform 0.13s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.15s ease, border-color 0.15s ease;
 }
 
 .exercise-card:active {
   background: var(--surface-hover);
+  transform: scale(0.97);
 }
 
 .exercise-card.completed {
@@ -513,10 +602,13 @@ input {
   font-weight: 800;
   font-size: 1rem;
   cursor: pointer;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  transition: transform 0.1s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.12s ease;
 }
 
 .stepper-btn:active {
   background: var(--surface-hover);
+  transform: scale(0.93);
 }
 
 .stepper-row input,
@@ -560,12 +652,18 @@ input {
   font-weight: 800;
   font-size: 1rem;
   cursor: pointer;
+  transition: transform 0.11s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.rir-btn:active {
+  transform: scale(0.92);
 }
 
 .rir-btn.active {
   background: var(--accent);
   border-color: var(--accent);
   color: #082f49;
+  box-shadow: 0 4px 12px rgba(56, 189, 248, 0.3);
 }
 
 /* Today's Sets */
@@ -591,6 +689,7 @@ input {
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   padding: 10px 14px;
+  animation: popIn 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .logged-set-info {
@@ -712,16 +811,158 @@ input {
   font-weight: 700;
   font-size: 0.85rem;
   cursor: pointer;
+  transition: transform 0.1s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.15s ease;
 }
 
 .timer-btn:active {
   background: var(--surface-hover);
+  transform: scale(0.93);
 }
 
 .timer-btn-main {
   background: var(--primary);
   border-color: var(--primary);
   color: var(--primary-text);
+  box-shadow: 0 3px 12px rgba(34, 197, 94, 0.25);
+}
+
+/* Charts & 1RM */
+.progress-chart-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 16px;
+  margin-top: 18px;
+  margin-bottom: 18px;
+}
+
+.progress-chart-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.progress-chart-header .section-heading {
+  margin-bottom: 2px;
+}
+
+.chart-subtitle {
+  margin: 0;
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+
+.chart-toggle {
+  display: inline-flex;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 3px;
+  gap: 3px;
+}
+
+.chart-toggle-btn {
+  min-height: 32px;
+  padding: 4px 10px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.1s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+.chart-toggle-btn:active {
+  transform: scale(0.94);
+}
+
+.chart-toggle-btn.active {
+  background: var(--surface-elevated);
+  color: var(--accent);
+}
+
+.pr-summary-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.pr-stat-box {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.pr-stat-label {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+
+.pr-stat-value {
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: var(--text);
+}
+
+.pr-stat-value.accent {
+  color: var(--primary);
+}
+
+.chart-wrap {
+  position: relative;
+  width: 100%;
+  height: 190px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.chart-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.chart-empty {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 16px;
+  font-size: 0.88rem;
+  color: var(--text-muted);
+}
+
+.weight-diff-badge {
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--surface-elevated);
+  color: var(--text-muted);
+}
+
+.weight-diff-badge.down {
+  color: #86efac;
+  background: rgba(34, 197, 94, 0.14);
+}
+
+.weight-diff-badge.up {
+  color: #fcd34d;
+  background: rgba(245, 158, 11, 0.14);
 }
 
 /* Modals */
@@ -738,6 +979,7 @@ input {
   position: absolute;
   inset: 0;
   background: rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(3px);
 }
 
 .modal-card {
@@ -751,6 +993,7 @@ input {
   border: 1px solid var(--border);
   border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   padding: 16px;
+  animation: sheetSlideUp 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .modal-header {

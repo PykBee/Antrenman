@@ -1,0 +1,20 @@
+{
+  "name": "Antrenman & Progresif Yükleme Takipçisi",
+  "short_name": "Antrenman",
+  "description": "Çevrimdışı çalışan mobil öncelikli kişisel antrenman, progresif yükleme ve vücut ağırlığı takip uygulaması.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b0f14",
+  "theme_color": "#0b0f14",
+  "lang": "tr",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%230b0f14'/%3E%3Crect x='24' y='24' width='464' height='464' rx='96' fill='%23131a24' stroke='%2322c55e' stroke-width='16'/%3E%3Cg fill='%23f8fafc'%3E%3Crect x='96' y='196' width='40' height='120' rx='12'/%3E%3Crect x='148' y='164' width='44' height='184' rx='14' fill='%2322c55e'/%3E%3Crect x='192' y='236' width='128' height='40' rx='8'/%3E%3Crect x='320' y='164' width='44' height='184' rx='14' fill='%2322c55e'/%3E%3Crect x='376' y='196' width='40' height='120' rx='12'/%3E%3C/g%3E%3C/svg%3E",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
