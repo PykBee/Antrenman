@@ -1,0 +1,1081 @@
+(function () {
+  "use strict";
+
+  const STORAGE_KEY = "antrenman_takip_v1";
+
+  const DEFAULT_SETTINGS = {
+    restSeconds: 90,
+    soundEnabled: true,
+    vibrationEnabled: true
+  };
+
+  function createDefaultProgram() {
+    return [
+      {
+        id: "pazartesi",
+        name: "Pazartesi",
+        shortName: "Pzt",
+        focus: "Göğüs + Biceps",
+        isOff: false,
+        exercises: [
+          { id: "pzt-1", name: "Chestpress", target: "3x8" },
+          { id: "pzt-2", name: "İnc. Benchpress", target: "3x8" },
+          { id: "pzt-3", name: "Chest Fly", target: "3x10" },
+          { id: "pzt-4", name: "Biceps Curl", target: "3x10" },
+          { id: "pzt-5", name: "Hammer Curl", target: "3x10" }
+        ]
+      },
+      {
+        id: "sali",
+        name: "Salı",
+        shortName: "Sal",
+        focus: "Sırt + Triceps",
+        isOff: false,
+        exercises: [
+          { id: "sal-1", name: "Barbell Row", target: "3x8" },
+          { id: "sal-2", name: "Lat Pulldown", target: "3x8" },
+          { id: "sal-3", name: "Seatet Row", target: "3x8" },
+          { id: "sal-4", name: "Rope Pulldown", target: "3x8" },
+          { id: "sal-5", name: "Triceps Overhad", target: "3x10" },
+          { id: "sal-6", name: "Triceps Pushdown", target: "3x10" }
+        ]
+      },
+      {
+        id: "carsamba",
+        name: "Çarşamba",
+        shortName: "Çar",
+        focus: "Bacak + Karın",
+        isOff: false,
+        exercises: [
+          { id: "car-1", name: "Squat", target: "3x8" },
+          { id: "car-2", name: "RDL", target: "3x8" },
+          { id: "car-3", name: "Leg Extension", target: "3x12" },
+          { id: "car-4", name: "Leg Curl", target: "3x12" },
+          { id: "car-5", name: "Calf Raise", target: "3x15" },
+          { id: "car-6", name: "+(Karın hareketleri)", target: "3x15" }
+        ]
+      },
+      {
+        id: "persembe",
+        name: "Perşembe",
+        shortName: "Per",
+        focus: "OFF — Dinlenme",
+        isOff: true,
+        exercises: []
+      },
+      {
+        id: "cuma",
+        name: "Cuma",
+        shortName: "Cum",
+        focus: "Göğüs + Omuz + Triceps",
+        isOff: false,
+        exercises: [
+          { id: "cum-1", name: "Chestpress", target: "3x8" },
+          { id: "cum-2", name: "İnc. Benchpress", target: "3x8" },
+          { id: "cum-3", name: "Overhadpress", target: "3x8" },
+          { id: "cum-4", name: "Lateral Raise", target: "4x12-15" },
+          { id: "cum-5", name: "Triceps Pushdown", target: "3x10" }
+        ]
+      },
+      {
+        id: "cumartesi",
+        name: "Cumartesi",
+        shortName: "Cmt",
+        focus: "Sırt + Arka Omuz + Biceps",
+        isOff: false,
+        exercises: [
+          { id: "cmt-1", name: "Barbell Row", target: "3x8" },
+          { id: "cmt-2", name: "Lat Pulldown", target: "3x8" },
+          { id: "cmt-3", name: "Seatet Row", target: "3x8" },
+          { id: "cmt-4", name: "Facepull", target: "3x10" },
+          { id: "cmt-5", name: "Hammer Curl", target: "3x10" }
+        ]
+      },
+      {
+        id: "pazar",
+        name: "Pazar",
+        shortName: "Paz",
+        focus: "OFF — Dinlenme",
+        isOff: true,
+        exercises: []
+      }
+    ];
+  }
+
+  /* ---------- Yardımcı Fonksiyonlar ---------- */
+  function getTodayISO() {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, "0");
+    const d = String(now.getDate()).padStart(2, "0");
+    return `${y}-${m}-${d}`;
+  }
+
+  function formatDateTR(isoDate) {
+    if (!isoDate) return "";
+    const parts = isoDate.split("-");
+    if (parts.length !== 3) return isoDate;
+    const date = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+    return date.toLocaleDateString("tr-TR", {
+      day: "numeric",
+      month: "short",
+      year: "numeric"
+    });
+  }
+
+  function normalizeExerciseKey(name) {
+    return String(name || "")
+      .trim()
+      .toLocaleLowerCase("tr-TR")
+      .replace(/\s+/g, " ");
+  }
+
+  function parseTargetSets(targetStr) {
+    const match = String(targetStr || "").match(/^(\d+)\s*[x×]/i);
+    return match ? Number(match[1]) : 3;
+  }
+
+  function getTodayDayId() {
+    const dayMap = [
+      "pazar",
+      "pazartesi",
+      "sali",
+      "carsamba",
+      "persembe",
+      "cuma",
+      "cumartesi"
+    ];
+    return dayMap[new Date().getDay()] || "pazartesi";
+  }
+
+  function uid(prefix) {
+    return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+  }
+
+  /* ---------- Depolama (localStorage) ---------- */
+  const Storage = {
+    load() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) {
+          return this.createInitialState();
+        }
+        const parsed = JSON.parse(raw);
+        if (!parsed || !Array.isArray(parsed.program)) {
+          return this.createInitialState();
+        }
+        return {
+          program: parsed.program,
+          logs: parsed.logs && typeof parsed.logs === "object" ? parsed.logs : {},
+          settings: { ...DEFAULT_SETTINGS, ...(parsed.settings || {}) }
+        };
+      } catch (err) {
+        console.error("Veri okunamadı:", err);
+        return this.createInitialState();
+      }
+    },
+
+    createInitialState() {
+      const initial = {
+        program: createDefaultProgram(),
+        logs: {},
+        settings: { ...DEFAULT_SETTINGS }
+      };
+      this.save(initial);
+      return initial;
+    },
+
+    save(data) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      } catch (err) {
+        console.error("Veri kaydedilemedi:", err);
+      }
+    }
+  };
+
+  /* ---------- Ses ve Titreşim ---------- */
+  const AudioHaptics = {
+    ctx: null,
+
+    unlock() {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      if (!this.ctx) {
+        this.ctx = new AudioCtx();
+      }
+      if (this.ctx.state === "suspended") {
+        this.ctx.resume().catch(() => {});
+      }
+    },
+
+    notify(settings) {
+      if (settings.vibrationEnabled && typeof navigator.vibrate === "function") {
+        navigator.vibrate([200, 100, 200, 100, 250]);
+      }
+      if (settings.soundEnabled) {
+        this.playBeep();
+      }
+    },
+
+    playBeep() {
+      try {
+        this.unlock();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const notes = [880, 1046.5, 1318.5];
+        notes.forEach((freq, idx) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(freq, now + idx * 0.16);
+          gain.gain.setValueAtTime(0.001, now + idx * 0.16);
+          gain.gain.exponentialRampToValueAtTime(0.22, now + idx * 0.16 + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.16 + 0.14);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now + idx * 0.16);
+          osc.stop(now + idx * 0.16 + 0.15);
+        });
+      } catch (err) {
+        console.warn("Ses çalınamadı:", err);
+      }
+    }
+  };
+
+  /* ---------- Dinlenme Sayacı ---------- */
+  const Timer = {
+    totalSeconds: 90,
+    remainingSeconds: 90,
+    running: false,
+    finished: false,
+    endTimeMs: null,
+    intervalId: null,
+    onUpdate: null,
+    onFinish: null,
+
+    init(defaultSeconds, onUpdate, onFinish) {
+      this.totalSeconds = defaultSeconds;
+      this.remainingSeconds = defaultSeconds;
+      this.onUpdate = onUpdate;
+      this.onFinish = onFinish;
+      this.emit();
+    },
+
+    start(seconds) {
+      if (typeof seconds === "number") {
+        this.totalSeconds = Math.max(15, seconds);
+        this.remainingSeconds = this.totalSeconds;
+      } else if (this.remainingSeconds <= 0) {
+        this.remainingSeconds = this.totalSeconds;
+      }
+      this.finished = false;
+      this.running = true;
+      this.endTimeMs = Date.now() + this.remainingSeconds * 1000;
+      this.startInterval();
+      this.emit();
+    },
+
+    pause() {
+      if (!this.running) return;
+      this.syncRemaining();
+      this.running = false;
+      this.endTimeMs = null;
+      this.clearInterval();
+      this.emit();
+    },
+
+    toggle() {
+      if (this.running) {
+        this.pause();
+      } else {
+        this.start();
+      }
+    },
+
+    reset(defaultSeconds) {
+      this.clearInterval();
+      this.running = false;
+      this.finished = false;
+      this.endTimeMs = null;
+      if (typeof defaultSeconds === "number") {
+        this.totalSeconds = defaultSeconds;
+      }
+      this.remainingSeconds = this.totalSeconds;
+      this.emit();
+    },
+
+    adjust(delta) {
+      if (this.running) {
+        this.syncRemaining();
+        this.remainingSeconds = Math.max(0, this.remainingSeconds + delta);
+        if (this.remainingSeconds > this.totalSeconds) {
+          this.totalSeconds = this.remainingSeconds;
+        }
+        if (this.remainingSeconds === 0) {
+          this.complete();
+          return;
+        }
+        this.endTimeMs = Date.now() + this.remainingSeconds * 1000;
+      } else {
+        this.finished = false;
+        this.remainingSeconds = Math.max(5, this.remainingSeconds + delta);
+        if (this.remainingSeconds > this.totalSeconds) {
+          this.totalSeconds = this.remainingSeconds;
+        }
+      }
+      this.emit();
+    },
+
+    syncRemaining() {
+      if (!this.endTimeMs) return;
+      const diff = Math.ceil((this.endTimeMs - Date.now()) / 1000);
+      this.remainingSeconds = Math.max(0, diff);
+    },
+
+    startInterval() {
+      this.clearInterval();
+      this.intervalId = setInterval(() => {
+        this.syncRemaining();
+        if (this.remainingSeconds <= 0) {
+          this.complete();
+        } else {
+          this.emit();
+        }
+      }, 250);
+    },
+
+    clearInterval() {
+      if (this.intervalId) {
+        clearInterval(this.intervalId);
+        this.intervalId = null;
+      }
+    },
+
+    complete() {
+      this.clearInterval();
+      this.running = false;
+      this.finished = true;
+      this.remainingSeconds = 0;
+      this.endTimeMs = null;
+      this.emit();
+      if (this.onFinish) {
+        this.onFinish();
+      }
+    },
+
+    emit() {
+      if (this.onUpdate) {
+        this.onUpdate({
+          totalSeconds: this.totalSeconds,
+          remainingSeconds: this.remainingSeconds,
+          running: this.running,
+          finished: this.finished
+        });
+      }
+    }
+  };
+
+  /* ---------- Uygulama Durumu & İş Mantığı ---------- */
+  const state = {
+    data: Storage.load(),
+    selectedDayId: getTodayDayId(),
+    activeExerciseId: null,
+    selectedRir: "2",
+    toastTimer: null
+  };
+
+  function getSelectedDay() {
+    return (
+      state.data.program.find((d) => d.id === state.selectedDayId) ||
+      state.data.program[0]
+    );
+  }
+
+  function getActiveExercise() {
+    const day = getSelectedDay();
+    if (!day || !state.activeExerciseId) return null;
+    return day.exercises.find((ex) => ex.id === state.activeExerciseId) || null;
+  }
+
+  function getExerciseLogs(exerciseName) {
+    const key = normalizeExerciseKey(exerciseName);
+    return Array.isArray(state.data.logs[key]) ? state.data.logs[key] : [];
+  }
+
+  function getTodaySets(exerciseName) {
+    const today = getTodayISO();
+    return getExerciseLogs(exerciseName).filter((entry) => entry.date === today);
+  }
+
+  function getPreviousSession(exerciseName) {
+    const today = getTodayISO();
+    const pastLogs = getExerciseLogs(exerciseName).filter((entry) => entry.date < today);
+    if (pastLogs.length === 0) return null;
+
+    // En son yapılan geçmiş antrenman tarihini bul
+    let latestDate = pastLogs[0].date;
+    for (const entry of pastLogs) {
+      if (entry.date > latestDate) {
+        latestDate = entry.date;
+      }
+    }
+
+    const sets = pastLogs.filter((entry) => entry.date === latestDate);
+    return { date: latestDate, sets };
+  }
+
+  function getPrefillValues(exerciseName) {
+    const todaySets = getTodaySets(exerciseName);
+    const prevSession = getPreviousSession(exerciseName);
+
+    // Önceki antrenmandaki aynı sıra numaralı seti veya son setini getir
+    if (prevSession && prevSession.sets.length > 0) {
+      const idx = Math.min(todaySets.length, prevSession.sets.length - 1);
+      const refSet = prevSession.sets[idx];
+      return {
+        weight: refSet.weight,
+        reps: refSet.reps,
+        rir: String(refSet.rir),
+        sourceLabel: `Önceki antrenmandan (${idx + 1}. set) dolduruldu`
+      };
+    }
+
+    // Geçmiş antrenman yoksa ama bugün set girildiyse bugünkü son setten doldur
+    if (todaySets.length > 0) {
+      const lastToday = todaySets[todaySets.length - 1];
+      return {
+        weight: lastToday.weight,
+        reps: lastToday.reps,
+        rir: String(lastToday.rir),
+        sourceLabel: "Bugünkü son setten dolduruldu"
+      };
+    }
+
+    return {
+      weight: "",
+      reps: "",
+      rir: "2",
+      sourceLabel: "İlk kayıt"
+    };
+  }
+
+  /* ---------- DOM Elemanları ---------- */
+  const el = {
+    headerDate: document.getElementById("header-date"),
+    dayTabs: document.getElementById("day-tabs"),
+    dayView: document.getElementById("day-view"),
+    exerciseView: document.getElementById("exercise-view"),
+    dayNameLabel: document.getElementById("day-name-label"),
+    dayFocusLabel: document.getElementById("day-focus-label"),
+    exerciseList: document.getElementById("exercise-list"),
+    btnAddExercise: document.getElementById("btn-add-exercise"),
+    btnBackToDay: document.getElementById("btn-back-to-day"),
+    backDayText: document.getElementById("back-day-text"),
+    btnEditCurrentExercise: document.getElementById("btn-edit-current-exercise"),
+    activeExerciseName: document.getElementById("active-exercise-name"),
+    activeExerciseTarget: document.getElementById("active-exercise-target"),
+    overloadDate: document.getElementById("overload-date"),
+    overloadContent: document.getElementById("overload-content"),
+    setForm: document.getElementById("set-form"),
+    currentSetLabel: document.getElementById("current-set-label"),
+    prefillHint: document.getElementById("prefill-hint"),
+    inputWeight: document.getElementById("input-weight"),
+    inputReps: document.getElementById("input-reps"),
+    rirSelector: document.getElementById("rir-selector"),
+    todaySetsList: document.getElementById("today-sets-list"),
+    timerBar: document.getElementById("rest-timer-bar"),
+    timerFill: document.getElementById("timer-progress-fill"),
+    timerStatusText: document.getElementById("timer-status-text"),
+    timerDisplay: document.getElementById("timer-display"),
+    btnTimerMinus: document.getElementById("btn-timer-minus"),
+    btnTimerToggle: document.getElementById("btn-timer-toggle"),
+    btnTimerReset: document.getElementById("btn-timer-reset"),
+    btnTimerPlus: document.getElementById("btn-timer-plus"),
+    modalExercise: document.getElementById("modal-exercise"),
+    modalExerciseTitle: document.getElementById("modal-exercise-title"),
+    exerciseForm: document.getElementById("exercise-form"),
+    editExerciseId: document.getElementById("edit-exercise-id"),
+    exerciseNameInput: document.getElementById("exercise-name-input"),
+    exerciseTargetInput: document.getElementById("exercise-target-input"),
+    btnDeleteExercise: document.getElementById("btn-delete-exercise"),
+    btnOpenSettings: document.getElementById("btn-open-settings"),
+    modalSettings: document.getElementById("modal-settings"),
+    settingRestSeconds: document.getElementById("setting-rest-seconds"),
+    btnSettingRestMinus: document.getElementById("btn-setting-rest-minus"),
+    btnSettingRestPlus: document.getElementById("btn-setting-rest-plus"),
+    settingSound: document.getElementById("setting-sound"),
+    settingVibration: document.getElementById("setting-vibration"),
+    btnExportJson: document.getElementById("btn-export-json"),
+    btnImportJson: document.getElementById("btn-import-json"),
+    importFileInput: document.getElementById("import-file-input"),
+    btnResetProgram: document.getElementById("btn-reset-program"),
+    toast: document.getElementById("toast")
+  };
+
+  /* ---------- Render Fonksiyonları ---------- */
+  function showToast(message) {
+    el.toast.textContent = message;
+    el.toast.classList.remove("hidden");
+    clearTimeout(state.toastTimer);
+    state.toastTimer = setTimeout(() => {
+      el.toast.classList.add("hidden");
+    }, 2400);
+  }
+
+  function renderHeader() {
+    const today = new Date();
+    el.headerDate.textContent = today.toLocaleDateString("tr-TR", {
+      weekday: "long",
+      day: "numeric",
+      month: "long"
+    });
+  }
+
+  function renderDayTabs() {
+    el.dayTabs.innerHTML = "";
+    const todayId = getTodayDayId();
+
+    state.data.program.forEach((day) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "day-tab";
+      if (day.id === state.selectedDayId) btn.classList.add("active");
+      if (day.isOff) btn.classList.add("is-off");
+      btn.dataset.dayId = day.id;
+      btn.textContent = day.id === todayId ? `${day.shortName} • Bugün` : day.shortName;
+      el.dayTabs.appendChild(btn);
+    });
+  }
+
+  function renderDayView() {
+    const day = getSelectedDay();
+    el.dayNameLabel.textContent = day.name;
+    el.dayFocusLabel.textContent = day.focus;
+    el.exerciseList.innerHTML = "";
+
+    if (day.isOff && day.exercises.length === 0) {
+      const card = document.createElement("div");
+      card.className = "rest-day-card";
+      card.innerHTML = `
+        <h3>Dinlenme Günü</h3>
+        <p>Bugün kasların toparlanma günü. İstersen "+ Hareket Ekle" ile ekstra hareket ekleyebilirsin.</p>
+      `;
+      el.exerciseList.appendChild(card);
+      return;
+    }
+
+    if (day.exercises.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "rest-day-card";
+      empty.innerHTML = `
+        <h3>Henüz Hareket Yok</h3>
+        <p>Bu güne hareket eklemek için "+ Hareket Ekle" butonuna dokun.</p>
+      `;
+      el.exerciseList.appendChild(empty);
+      return;
+    }
+
+    day.exercises.forEach((ex) => {
+      const todaySets = getTodaySets(ex.name);
+      const prevSession = getPreviousSession(ex.name);
+      const targetCount = parseTargetSets(ex.target);
+      const isDone = todaySets.length >= targetCount;
+
+      const card = document.createElement("button");
+      card.type = "button";
+      card.className = `exercise-card${isDone ? " completed" : ""}`;
+      card.dataset.exerciseId = ex.id;
+
+      let prevSummary = "İlk kayıt bekleniyor";
+      if (prevSession && prevSession.sets.length > 0) {
+        const bestOrLast = prevSession.sets[0];
+        prevSummary = `Son: ${bestOrLast.weight} kg × ${bestOrLast.reps} (RIR ${bestOrLast.rir})`;
+      }
+
+      card.innerHTML = `
+        <div class="exercise-card-main">
+          <h3 class="exercise-card-title"></h3>
+          <div class="exercise-card-meta">
+            <span>Hedef: <strong></strong></span>
+            <span>•</span>
+            <span class="prev-summary"></span>
+          </div>
+        </div>
+        <div class="exercise-card-right">
+          <span class="set-progress-pill${isDone ? " done" : ""}">${todaySets.length}/${targetCount}</span>
+        </div>
+      `;
+
+      card.querySelector(".exercise-card-title").textContent = ex.name;
+      card.querySelector(".exercise-card-meta strong").textContent = ex.target;
+      card.querySelector(".prev-summary").textContent = prevSummary;
+
+      el.exerciseList.appendChild(card);
+    });
+  }
+
+  function renderOverloadCard(exerciseName) {
+    const prevSession = getPreviousSession(exerciseName);
+    const todaySets = getTodaySets(exerciseName);
+
+    if (!prevSession || prevSession.sets.length === 0) {
+      el.overloadDate.textContent = "";
+      el.overloadContent.innerHTML = `<p class="overload-empty">Bu hareket için henüz geçmiş antrenman kaydı yok. İlk setini kaydet!</p>`;
+      return;
+    }
+
+    el.overloadDate.textContent = formatDateTR(prevSession.date);
+
+    const refIdx = Math.min(todaySets.length, prevSession.sets.length - 1);
+    const refSet = prevSession.sets[refIdx];
+
+    const statsHtml = `
+      <div class="overload-stats">
+        <div class="overload-stat">
+          <span class="overload-stat-value">${refSet.weight} kg</span>
+          <span class="overload-stat-label">Ağırlık (${refIdx + 1}. Set)</span>
+        </div>
+        <div class="overload-stat">
+          <span class="overload-stat-value">${refSet.reps}</span>
+          <span class="overload-stat-label">Tekrar</span>
+        </div>
+        <div class="overload-stat">
+          <span class="overload-stat-value">${refSet.rir}</span>
+          <span class="overload-stat-label">RIR</span>
+        </div>
+      </div>
+    `;
+
+    const pills = prevSession.sets
+      .map((s, i) => `<span class="history-pill">${i + 1}. Set: ${s.weight}kg × ${s.reps} (RIR ${s.rir})</span>`)
+      .join("");
+
+    el.overloadContent.innerHTML = `${statsHtml}<div class="overload-history-pills">${pills}</div>`;
+  }
+
+  function renderRirButtons() {
+    el.rirSelector.querySelectorAll(".rir-btn").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.rir === state.selectedRir);
+    });
+  }
+
+  function renderTodaySets(exerciseName) {
+    const todaySets = getTodaySets(exerciseName);
+    el.todaySetsList.innerHTML = "";
+
+    if (todaySets.length === 0) {
+      el.todaySetsList.innerHTML = `<p class="overload-empty">Bugün henüz set kaydedilmedi.</p>`;
+      return;
+    }
+
+    todaySets.forEach((entry, idx) => {
+      const row = document.createElement("div");
+      row.className = "logged-set-item";
+      row.innerHTML = `
+        <div class="logged-set-info">
+          <span class="logged-set-num">${idx + 1}. Set</span>
+          <span class="logged-set-detail">${entry.weight} kg × ${entry.reps} tekrar</span>
+          <span class="logged-set-rir">RIR ${entry.rir}</span>
+        </div>
+        <button type="button" class="btn-delete-set" data-log-id="${entry.id}" aria-label="Seti sil">Sil</button>
+      `;
+      el.todaySetsList.appendChild(row);
+    });
+  }
+
+  function renderExerciseView() {
+    const day = getSelectedDay();
+    const exercise = getActiveExercise();
+    if (!exercise) {
+      state.activeExerciseId = null;
+      renderApp();
+      return;
+    }
+
+    el.backDayText.textContent = day.name;
+    el.activeExerciseName.textContent = exercise.name;
+    el.activeExerciseTarget.textContent = exercise.target;
+
+    renderOverloadCard(exercise.name);
+
+    const todaySets = getTodaySets(exercise.name);
+    el.currentSetLabel.textContent = `${todaySets.length + 1}. Set`;
+
+    const prefill = getPrefillValues(exercise.name);
+    el.inputWeight.value = prefill.weight;
+    el.inputReps.value = prefill.reps;
+    state.selectedRir = prefill.rir || "2";
+    el.prefillHint.textContent = prefill.sourceLabel;
+
+    renderRirButtons();
+    renderTodaySets(exercise.name);
+  }
+
+  function renderApp() {
+    renderDayTabs();
+    if (state.activeExerciseId) {
+      el.dayView.classList.add("hidden");
+      el.exerciseView.classList.remove("hidden");
+      renderExerciseView();
+    } else {
+      el.exerciseView.classList.add("hidden");
+      el.dayView.classList.remove("hidden");
+      renderDayView();
+    }
+  }
+
+  function renderTimerUI(timerState) {
+    const mins = String(Math.floor(timerState.remainingSeconds / 60)).padStart(2, "0");
+    const secs = String(timerState.remainingSeconds % 60).padStart(2, "0");
+    el.timerDisplay.textContent = `${mins}:${secs}`;
+
+    const pct = timerState.totalSeconds > 0
+      ? Math.max(0, Math.min(100, (timerState.remainingSeconds / timerState.totalSeconds) * 100))
+      : 0;
+    el.timerFill.style.width = `${pct}%`;
+
+    el.timerBar.classList.toggle("running", timerState.running);
+    el.timerBar.classList.toggle("finished", timerState.finished);
+
+    if (timerState.finished) {
+      el.timerStatusText.textContent = "Süre Doldu! Sete Geç";
+      el.btnTimerToggle.textContent = "Başlat";
+    } else if (timerState.running) {
+      el.timerStatusText.textContent = "Dinleniliyor...";
+      el.btnTimerToggle.textContent = "Durdur";
+    } else {
+      el.timerStatusText.textContent = "Dinlenme Sayacı";
+      el.btnTimerToggle.textContent = "Başlat";
+    }
+  }
+
+  /* ---------- Modallar ---------- */
+  function openModal(modalEl) {
+    modalEl.classList.remove("hidden");
+  }
+
+  function closeModal(modalEl) {
+    modalEl.classList.add("hidden");
+  }
+
+  function openExerciseModal(exercise) {
+    if (exercise) {
+      el.modalExerciseTitle.textContent = "Hareketi Düzenle";
+      el.editExerciseId.value = exercise.id;
+      el.exerciseNameInput.value = exercise.name;
+      el.exerciseTargetInput.value = exercise.target;
+      el.btnDeleteExercise.classList.remove("hidden");
+    } else {
+      el.modalExerciseTitle.textContent = "Yeni Hareket Ekle";
+      el.editExerciseId.value = "";
+      el.exerciseNameInput.value = "";
+      el.exerciseTargetInput.value = "3x10";
+      el.btnDeleteExercise.classList.add("hidden");
+    }
+    openModal(el.modalExercise);
+    el.exerciseNameInput.focus();
+  }
+
+  function openSettingsModal() {
+    el.settingRestSeconds.value = state.data.settings.restSeconds;
+    el.settingSound.checked = Boolean(state.data.settings.soundEnabled);
+    el.settingVibration.checked = Boolean(state.data.settings.vibrationEnabled);
+    openModal(el.modalSettings);
+  }
+
+  /* ---------- Olay Dinleyicileri ---------- */
+  function bindEvents() {
+    // Gün sekmesi seçimi
+    el.dayTabs.addEventListener("click", (e) => {
+      const tab = e.target.closest(".day-tab");
+      if (!tab) return;
+      state.selectedDayId = tab.dataset.dayId;
+      state.activeExerciseId = null;
+      renderApp();
+    });
+
+    // Hareket seçimi
+    el.exerciseList.addEventListener("click", (e) => {
+      const card = e.target.closest(".exercise-card");
+      if (!card) return;
+      AudioHaptics.unlock();
+      state.activeExerciseId = card.dataset.exerciseId;
+      renderApp();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+
+    // Güne dön
+    el.btnBackToDay.addEventListener("click", () => {
+      state.activeExerciseId = null;
+      renderApp();
+    });
+
+    // Yeni hareket ekle / düzenle
+    el.btnAddExercise.addEventListener("click", () => openExerciseModal(null));
+    el.btnEditCurrentExercise.addEventListener("click", () => {
+      const ex = getActiveExercise();
+      if (ex) openExerciseModal(ex);
+    });
+
+    el.exerciseForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const name = el.exerciseNameInput.value.trim();
+      const target = el.exerciseTargetInput.value.trim() || "3x10";
+      const editId = el.editExerciseId.value;
+      if (!name) return;
+
+      const day = getSelectedDay();
+      if (editId) {
+        const targetEx = day.exercises.find((item) => item.id === editId);
+        if (targetEx) {
+          targetEx.name = name;
+          targetEx.target = target;
+        }
+        showToast("Hareket güncellendi");
+      } else {
+        day.exercises.push({
+          id: uid("ex"),
+          name,
+          target
+        });
+        showToast("Hareket eklendi");
+      }
+
+      Storage.save(state.data);
+      closeModal(el.modalExercise);
+      renderApp();
+    });
+
+    el.btnDeleteExercise.addEventListener("click", () => {
+      const editId = el.editExerciseId.value;
+      if (!editId) return;
+      const day = getSelectedDay();
+      day.exercises = day.exercises.filter((item) => item.id !== editId);
+      if (state.activeExerciseId === editId) {
+        state.activeExerciseId = null;
+      }
+      Storage.save(state.data);
+      closeModal(el.modalExercise);
+      renderApp();
+      showToast("Hareket silindi");
+    });
+
+    // Stepper (+ / -) butonları
+    el.setForm.addEventListener("click", (e) => {
+      const stepBtn = e.target.closest(".stepper-btn");
+      if (stepBtn) {
+        const input = document.getElementById(stepBtn.dataset.target);
+        const step = Number(stepBtn.dataset.step);
+        const current = Number(input.value) || 0;
+        const next = Math.max(0, Math.round((current + step) * 10) / 10);
+        input.value = next;
+        return;
+      }
+
+      const rirBtn = e.target.closest(".rir-btn");
+      if (rirBtn) {
+        state.selectedRir = rirBtn.dataset.rir;
+        renderRirButtons();
+      }
+    });
+
+    // Seti Kaydet
+    el.setForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      AudioHaptics.unlock();
+      const exercise = getActiveExercise();
+      if (!exercise) return;
+
+      const weight = Number(el.inputWeight.value);
+      const reps = Number(el.inputReps.value);
+
+      if (Number.isNaN(weight) || weight < 0 || el.inputWeight.value.trim() === "") {
+        showToast("Lütfen geçerli bir ağırlık gir");
+        el.inputWeight.focus();
+        return;
+      }
+      if (Number.isNaN(reps) || reps <= 0) {
+        showToast("Lütfen geçerli bir tekrar sayısı gir");
+        el.inputReps.focus();
+        return;
+      }
+
+      const key = normalizeExerciseKey(exercise.name);
+      if (!Array.isArray(state.data.logs[key])) {
+        state.data.logs[key] = [];
+      }
+
+      state.data.logs[key].push({
+        id: uid("set"),
+        date: getTodayISO(),
+        weight,
+        reps,
+        rir: state.selectedRir,
+        timestamp: Date.now()
+      });
+
+      Storage.save(state.data);
+      renderExerciseView();
+      Timer.start(state.data.settings.restSeconds);
+      showToast("Set kaydedildi • Dinlenme başladı");
+    });
+
+    // Bugünkü seti sil
+    el.todaySetsList.addEventListener("click", (e) => {
+      const delBtn = e.target.closest(".btn-delete-set");
+      if (!delBtn) return;
+      const exercise = getActiveExercise();
+      if (!exercise) return;
+
+      const key = normalizeExerciseKey(exercise.name);
+      const logId = delBtn.dataset.logId;
+      if (!Array.isArray(state.data.logs[key])) return;
+
+      state.data.logs[key] = state.data.logs[key].filter((item) => item.id !== logId);
+      Storage.save(state.data);
+      renderExerciseView();
+      showToast("Set silindi");
+    });
+
+    // Dinlenme Sayacı Kontrolleri
+    el.btnTimerMinus.addEventListener("click", () => {
+      AudioHaptics.unlock();
+      Timer.adjust(-15);
+    });
+    el.btnTimerPlus.addEventListener("click", () => {
+      AudioHaptics.unlock();
+      Timer.adjust(15);
+    });
+    el.btnTimerToggle.addEventListener("click", () => {
+      AudioHaptics.unlock();
+      Timer.toggle();
+    });
+    el.btnTimerReset.addEventListener("click", () => {
+      Timer.reset(state.data.settings.restSeconds);
+    });
+
+    // Modal Kapatma
+    document.addEventListener("click", (e) => {
+      const closeTarget = e.target.closest("[data-close-modal]");
+      if (!closeTarget) return;
+      const modal = document.getElementById(closeTarget.dataset.closeModal);
+      if (modal) closeModal(modal);
+    });
+
+    // Ayarlar
+    el.btnOpenSettings.addEventListener("click", openSettingsModal);
+
+    function updateRestSetting(val) {
+      const clamped = Math.max(15, Math.min(600, Number(val) || 90));
+      state.data.settings.restSeconds = clamped;
+      el.settingRestSeconds.value = clamped;
+      Storage.save(state.data);
+      if (!Timer.running) {
+        Timer.reset(clamped);
+      }
+    }
+
+    el.btnSettingRestMinus.addEventListener("click", () => {
+      updateRestSetting(state.data.settings.restSeconds - 15);
+    });
+    el.btnSettingRestPlus.addEventListener("click", () => {
+      updateRestSetting(state.data.settings.restSeconds + 15);
+    });
+    el.settingRestSeconds.addEventListener("change", (e) => {
+      updateRestSetting(e.target.value);
+    });
+
+    el.settingSound.addEventListener("change", (e) => {
+      state.data.settings.soundEnabled = e.target.checked;
+      Storage.save(state.data);
+    });
+    el.settingVibration.addEventListener("change", (e) => {
+      state.data.settings.vibrationEnabled = e.target.checked;
+      Storage.save(state.data);
+    });
+
+    // JSON Dışa Aktar
+    el.btnExportJson.addEventListener("click", () => {
+      const payload = JSON.stringify(state.data, null, 2);
+      const blob = new Blob([payload], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `antrenman-yedek-${getTodayISO()}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast("Yedek indirildi");
+    });
+
+    // JSON İçe Aktar
+    el.btnImportJson.addEventListener("click", () => {
+      el.importFileInput.value = "";
+      el.importFileInput.click();
+    });
+
+    el.importFileInput.addEventListener("change", (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const imported = JSON.parse(String(reader.result));
+          if (!imported || !Array.isArray(imported.program) || typeof imported.logs !== "object") {
+            throw new Error("Geçersiz dosya formatı");
+          }
+          state.data = {
+            program: imported.program,
+            logs: imported.logs,
+            settings: { ...DEFAULT_SETTINGS, ...(imported.settings || {}) }
+          };
+          Storage.save(state.data);
+          state.activeExerciseId = null;
+          Timer.reset(state.data.settings.restSeconds);
+          closeModal(el.modalSettings);
+          renderApp();
+          showToast("Veriler başarıyla yüklendi");
+        } catch (err) {
+          showToast("Hata: Geçersiz JSON yedek dosyası");
+        }
+      };
+      reader.readAsText(file);
+    });
+
+    // Varsayılan Programa Sıfırla
+    el.btnResetProgram.addEventListener("click", () => {
+      const confirmed = window.confirm(
+        "Programın varsayılan haline dönecek. Geçmiş set kayıtların silinsin mi? (İptal dersen işlem yapılmaz)"
+      );
+      if (!confirmed) return;
+
+      state.data = Storage.createInitialState();
+      state.selectedDayId = getTodayDayId();
+      state.activeExerciseId = null;
+      Timer.reset(state.data.settings.restSeconds);
+      closeModal(el.modalSettings);
+      renderApp();
+      showToast("Varsayılan programa sıfırlandı");
+    });
+  }
+
+  /* ---------- Başlatma ---------- */
+  function init() {
+    renderHeader();
+    Timer.init(
+      state.data.settings.restSeconds,
+      renderTimerUI,
+      () => {
+        AudioHaptics.notify(state.data.settings);
+        showToast("Dinlenme süresi doldu!");
+      }
+    );
+    bindEvents();
+    renderApp();
+  }
+
+  init();
+})();

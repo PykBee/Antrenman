@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0f14">
+  <title>Antrenman &amp; Progresif Yükleme Takipçisi</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Üst Başlık -->
+    <header class="app-header">
+      <div class="header-top">
+        <div>
+          <h1 class="app-title">Antrenman Takip</h1>
+          <p id="header-date" class="header-subtitle"></p>
+        </div>
+        <button id="btn-open-settings" class="icon-btn" type="button" aria-label="Ayarlar">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Gün Sekmeleri -->
+      <nav id="day-tabs" class="day-tabs" aria-label="Antrenman Günleri"></nav>
+    </header>
+
+    <!-- Ana İçerik -->
+    <main class="app-main">
+      <!-- Görünüm 1: Gün Özeti ve Hareket Listesi -->
+      <section id="day-view" class="view">
+        <div class="day-banner">
+          <div>
+            <span class="day-label" id="day-name-label"></span>
+            <h2 class="day-focus" id="day-focus-label"></h2>
+          </div>
+          <button id="btn-add-exercise" class="btn btn-secondary btn-sm" type="button">
+            + Hareket Ekle
+          </button>
+        </div>
+
+        <div id="exercise-list" class="exercise-list"></div>
+      </section>
+
+      <!-- Görünüm 2: Seçili Hareket & Set Girişi -->
+      <section id="exercise-view" class="view hidden">
+        <div class="exercise-nav">
+          <button id="btn-back-to-day" class="btn btn-ghost btn-back" type="button">
+            ← <span id="back-day-text">Güne Dön</span>
+          </button>
+          <button id="btn-edit-current-exercise" class="btn btn-ghost btn-sm" type="button">
+            Düzenle
+          </button>
+        </div>
+
+        <div class="active-exercise-header">
+          <h2 id="active-exercise-name" class="active-exercise-title"></h2>
+          <span id="active-exercise-target" class="target-badge"></span>
+        </div>
+
+        <!-- Progresif Yükleme Bilgi Kartı -->
+        <article id="overload-card" class="overload-card" aria-live="polite">
+          <div class="overload-header">
+            <span class="overload-title">Önceki Antrenman</span>
+            <span id="overload-date" class="overload-date"></span>
+          </div>
+          <div id="overload-content" class="overload-content"></div>
+        </article>
+
+        <!-- Hızlı Set Giriş Formu -->
+        <form id="set-form" class="set-form" novalidate>
+          <div class="set-form-header">
+            <span id="current-set-label" class="set-badge">1. Set</span>
+            <span id="prefill-hint" class="prefill-hint"></span>
+          </div>
+
+          <div class="input-group">
+            <label for="input-weight" class="input-label">Ağırlık (kg)</label>
+            <div class="stepper-row">
+              <button type="button" class="stepper-btn" data-target="input-weight" data-step="-2.5">-2.5</button>
+              <input id="input-weight" type="number" inputmode="decimal" step="0.5" min="0" placeholder="0" required>
+              <button type="button" class="stepper-btn" data-target="input-weight" data-step="2.5">+2.5</button>
+            </div>
+          </div>
+
+          <div class="input-group">
+            <label for="input-reps" class="input-label">Tekrar</label>
+            <div class="stepper-row">
+              <button type="button" class="stepper-btn" data-target="input-reps" data-step="-1">-1</button>
+              <input id="input-reps" type="number" inputmode="numeric" step="1" min="0" placeholder="0" required>
+              <button type="button" class="stepper-btn" data-target="input-reps" data-step="1">+1</button>
+            </div>
+          </div>
+
+          <div class="input-group">
+            <span class="input-label">RIR (Cebe Kalan Tekrar)</span>
+            <div id="rir-selector" class="rir-selector" role="radiogroup" aria-label="RIR Seçimi">
+              <button type="button" class="rir-btn" data-rir="0">0</button>
+              <button type="button" class="rir-btn" data-rir="1">1</button>
+              <button type="button" class="rir-btn active" data-rir="2">2</button>
+              <button type="button" class="rir-btn" data-rir="3">3</button>
+              <button type="button" class="rir-btn" data-rir="4+">4+</button>
+            </div>
+          </div>
+
+          <button type="submit" id="btn-save-set" class="btn btn-primary btn-block btn-lg">
+            Seti Kaydet
+          </button>
+        </form>
+
+        <!-- Bugünkü Setler -->
+        <section class="today-sets-section">
+          <h3 class="section-heading">Bugünkü Setler</h3>
+          <div id="today-sets-list" class="today-sets-list"></div>
+        </section>
+      </section>
+    </main>
+
+    <!-- Sabit Alt Dinlenme Sayacı -->
+    <aside id="rest-timer-bar" class="rest-timer-bar" aria-label="Dinlenme Sayacı">
+      <div class="timer-progress-track">
+        <div id="timer-progress-fill" class="timer-progress-fill"></div>
+      </div>
+      <div class="timer-inner">
+        <div class="timer-display-wrap">
+          <span class="timer-status" id="timer-status-text">Dinlenme</span>
+          <span id="timer-display" class="timer-display">01:30</span>
+        </div>
+        <div class="timer-controls">
+          <button type="button" id="btn-timer-minus" class="timer-btn">-15 sn</button>
+          <button type="button" id="btn-timer-toggle" class="timer-btn timer-btn-main">Başlat</button>
+          <button type="button" id="btn-timer-reset" class="timer-btn">Sıfırla</button>
+          <button type="button" id="btn-timer-plus" class="timer-btn">+15 sn</button>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Hareket Ekle / Düzenle Modalı -->
+  <div id="modal-exercise" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modal-exercise-title">
+    <div class="modal-backdrop" data-close-modal="modal-exercise"></div>
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="modal-exercise-title">Hareket Ekle</h3>
+        <button type="button" class="icon-btn" data-close-modal="modal-exercise" aria-label="Kapat">✕</button>
+      </div>
+      <form id="exercise-form" class="modal-body">
+        <input type="hidden" id="edit-exercise-id">
+        <div class="input-group">
+          <label for="exercise-name-input" class="input-label">Hareket Adı</label>
+          <input id="exercise-name-input" type="text" class="text-input" placeholder="Örn: Bench Press" required>
+        </div>
+        <div class="input-group">
+          <label for="exercise-target-input" class="input-label">Hedef Set x Tekrar</label>
+          <input id="exercise-target-input" type="text" class="text-input" placeholder="Örn: 3x8 veya 4x12-15" required>
+        </div>
+        <div class="modal-actions">
+          <button type="button" id="btn-delete-exercise" class="btn btn-danger hidden">Sil</button>
+          <button type="submit" class="btn btn-primary">Kaydet</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Ayarlar Modalı -->
+  <div id="modal-settings" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modal-settings-title">
+    <div class="modal-backdrop" data-close-modal="modal-settings"></div>
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="modal-settings-title">Ayarlar ve Yedekleme</h3>
+        <button type="button" class="icon-btn" data-close-modal="modal-settings" aria-label="Kapat">✕</button>
+      </div>
+      <div class="modal-body settings-body">
+        <div class="input-group">
+          <label for="setting-rest-seconds" class="input-label">Varsayılan Dinlenme Süresi (sn)</label>
+          <div class="stepper-row">
+            <button type="button" class="stepper-btn" id="btn-setting-rest-minus">-15</button>
+            <input id="setting-rest-seconds" type="number" inputmode="numeric" min="15" max="600" step="5">
+            <button type="button" class="stepper-btn" id="btn-setting-rest-plus">+15</button>
+          </div>
+        </div>
+
+        <label class="toggle-row">
+          <span>Süre Dolunca Sesli Uyarı</span>
+          <input type="checkbox" id="setting-sound" checked>
+        </label>
+
+        <label class="toggle-row">
+          <span>Süre Dolunca Titreşim</span>
+          <input type="checkbox" id="setting-vibration" checked>
+        </label>
+
+        <hr class="divider">
+
+        <div class="backup-actions">
+          <button type="button" id="btn-export-json" class="btn btn-secondary btn-block">
+            Verileri Dışa Aktar (.json)
+          </button>
+          <button type="button" id="btn-import-json" class="btn btn-secondary btn-block">
+            Verileri İçe Aktar (.json)
+          </button>
+          <input type="file" id="import-file-input" accept=".json,application/json" class="hidden">
+        </div>
+
+        <hr class="divider">
+
+        <button type="button" id="btn-reset-program" class="btn btn-danger btn-block">
+          Varsayılan Programa Sıfırla
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bildirim Toast -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="app.js" defer></script>
+</body>
+</html>
